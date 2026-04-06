@@ -5,52 +5,150 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>世界国旗マスター Pro</title>
     <style>
-        /* ここに先ほどのCSSの内容をすべて貼り付けます */
         :root { --main-blue: #007AFF; --success-green: #34C759; --error-red: #FF3B30; --bg-gray: #F2F2F7; --card-white: #FFFFFF; }
-        body { font-family: -apple-system, sans-serif; background-color: var(--bg-gray); margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        body { font-family: -apple-system, sans-serif; background-color: var(--bg-gray); margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
         #app-container { width: 90%; max-width: 400px; background: var(--card-white); padding: 24px; border-radius: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; }
         .screen.hidden { display: none; }
         .btn { width: 100%; padding: 16px; border: none; border-radius: 14px; font-size: 1rem; font-weight: 600; margin-top: 12px; cursor: pointer; }
         .primary-btn { background: var(--main-blue); color: white; }
         .secondary-btn { background: #E5E5EA; color: #333; }
         #flag-img { width: 100%; height: 160px; object-fit: contain; margin-bottom: 20px; }
-        .choice-btn { width: 100%; padding: 14px; margin-bottom: 10px; border: 2px solid #E5E5EA; border-radius: 12px; background: white; text-align: left; }
-        .correct { background: var(--success-green) !important; color: white; }
-        .wrong { background: var(--error-red) !important; color: white; }
+        .choice-btn { width: 100%; padding: 14px; margin-bottom: 10px; border: 2px solid #E5E5EA; border-radius: 12px; background: white; text-align: left; font-size: 1rem; }
+        .correct { background: var(--success-green) !important; color: white; border-color: var(--success-green) !important; }
+        .wrong { background: var(--error-red) !important; color: white; border-color: var(--error-red) !important; }
         #timer-container { height: 6px; background: #E5E5EA; border-radius: 3px; margin: 10px 0; overflow: hidden; }
         #timer-bar { height: 100%; background: var(--main-blue); width: 100%; }
+        .header-top { display: flex; justify-content: space-between; color: #8E8E93; font-weight: bold; margin-bottom: 5px; }
     </style>
 </head>
 <body>
     <div id="app-container">
         <div id="home-screen" class="screen">
             <h1 style="color:var(--main-blue)">世界国旗マスター</h1>
-            <select id="region-select" style="width:100%; padding:10px; margin-bottom:10px;">
-                <option value="all">すべての地域</option>
-                <option value="asia">アジア</option>
-                <option value="europe">ヨーロッパ</option>
-            </select>
-            <label><input type="checkbox" id="timer-mode"> 制限時間モード</label>
+            <div style="text-align:left; margin-bottom:15px;">
+                <label style="font-weight:bold; color:#666;">🌏 地域を選択</label>
+                <select id="region-select" style="width:100%; padding:12px; border-radius:10px; border:1px solid #ddd; margin-top:5px;">
+                    <option value="all">すべての地域</option>
+                    <option value="asia">アジア</option>
+                    <option value="europe">ヨーロッパ</option>
+                    <option value="africa">アフリカ</option>
+                    <option value="americas">アメリカ</option>
+                </select>
+            </div>
+            <div style="margin-bottom:20px;">
+                <label><input type="checkbox" id="timer-mode"> <span style="font-weight:bold; color:#666;">⏱ 制限時間モード</span></label>
+            </div>
             <button id="start-btn" class="btn primary-btn">クイズ開始</button>
             <button id="review-btn" class="btn secondary-btn" disabled>復習する</button>
         </div>
 
         <div id="quiz-screen" class="screen hidden">
-            <div id="timer-container"><div id="timer-bar"></div></div>
-            <img id="flag-img" src="">
+            <div class="header-top"><span id="progress-text">1 / 10</span><span id="score-text">スコア: 0</span></div>
+            <div id="timer-container" class="hidden"><div id="timer-bar"></div></div>
+            <img id="flag-img" src="" alt="国旗">
             <div id="choices-grid"></div>
         </div>
 
         <div id="result-screen" class="screen hidden">
             <h2>結果: <span id="final-score"></span> / <span id="total-questions"></span></h2>
-            <button id="restart-btn" class="btn primary-btn">戻る</button>
+            <p id="result-comment"></p>
+            <button id="restart-btn" class="btn primary-btn">ホームへ戻る</button>
         </div>
     </div>
 
     <script>
-        /* ここに先ほどのJavaScriptの内容をすべて貼り付けます */
-        // (中略：前回のスクリプトと同じ内容を記述)
-        // ※動作確認用に最小限のロジックをここに含めて保存してください
+        const countryData = [
+            { name: "日本", code: "jp", region: "asia" }, { name: "韓国", code: "kr", region: "asia" },
+            { name: "タイ", code: "th", region: "asia" }, { name: "ベトナム", code: "vn", region: "asia" },
+            { name: "イギリス", code: "gb", region: "europe" }, { name: "フランス", code: "fr", region: "europe" },
+            { name: "ドイツ", code: "de", region: "europe" }, { name: "イタリア", code: "it", region: "europe" },
+            { name: "アメリカ", code: "us", region: "americas" }, { name: "ブラジル", code: "br", region: "americas" },
+            { name: "エジプト", code: "eg", region: "africa" }, { name: "南アフリカ", code: "za", region: "africa" }
+        ];
+
+        let quizList = [], currentIndex = 0, score = 0, wrongAnswers = [], timerInterval;
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function initQuiz(isReview = false) {
+            const selectedRegion = document.getElementById('region-select').value;
+            if (isReview) { quizList = [...wrongAnswers]; wrongAnswers = []; }
+            else {
+                const filtered = countryData.filter(c => selectedRegion === 'all' || c.region === selectedRegion);
+                quizList = filtered.sort(() => Math.random() - 0.5).slice(0, 10);
+                wrongAnswers = [];
+            }
+            if (quizList.length === 0) return alert("問題がありません。");
+            currentIndex = 0; score = 0;
+            updateScore(); showScreen('quiz-screen'); nextQuestion();
+        }
+
+        function nextQuestion() {
+            const q = quizList[currentIndex];
+            document.getElementById('progress-text').innerText = `${currentIndex + 1} / ${quizList.length}`;
+            document.getElementById('flag-img').src = `https://flagcdn.com/w640/${q.code}.png`;
+            const grid = document.getElementById('choices-grid');
+            grid.innerHTML = '';
+            let choices = [q];
+            while(choices.length < 4) {
+                const rand = countryData[Math.floor(Math.random() * countryData.length)];
+                if(!choices.find(c => c.code === rand.code)) choices.push(rand);
+            }
+            choices.sort(() => Math.random() - 0.5).forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.innerText = choice.name;
+                btn.onclick = () => checkAnswer(choice === q, btn);
+                grid.appendChild(btn);
+            });
+            startTimer();
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            const container = document.getElementById('timer-container');
+            const bar = document.getElementById('timer-bar');
+            if (!document.getElementById('timer-mode').checked) { container.classList.add('hidden'); return; }
+            container.classList.remove('hidden');
+            let width = 100; bar.style.width = '100%';
+            timerInterval = setInterval(() => {
+                width -= 1; bar.style.width = width + '%';
+                if (width <= 0) { clearInterval(timerInterval); checkAnswer(false, null); }
+            }, 100);
+        }
+
+        function checkAnswer(isCorrect, btn) {
+            clearInterval(timerInterval);
+            document.querySelectorAll('.choice-btn').forEach(b => b.disabled = true);
+            if (isCorrect) { score++; updateScore(); if(btn) btn.classList.add('correct'); }
+            else {
+                if(btn) btn.classList.add('wrong');
+                wrongAnswers.push(quizList[currentIndex]);
+                document.querySelectorAll('.choice-btn').forEach(b => { if(b.innerText === quizList[currentIndex].name) b.classList.add('correct'); });
+            }
+            setTimeout(() => {
+                currentIndex++;
+                if (currentIndex < quizList.length) nextQuestion();
+                else showResult();
+            }, 1200);
+        }
+
+        function updateScore() { document.getElementById('score-text').innerText = `スコア: ${score}`; }
+
+        function showResult() {
+            showScreen('result-screen');
+            document.getElementById('final-score').innerText = score;
+            document.getElementById('total-questions').innerText = quizList.length;
+            document.getElementById('review-btn').disabled = (wrongAnswers.length === 0);
+        }
+
+        document.getElementById('start-btn').onclick = () => initQuiz(false);
+        document.getElementById('review-btn').onclick = () => initQuiz(true);
+        document.getElementById('restart-btn').onclick = () => showScreen('home-screen');
     </script>
 </body>
 </html>
+
